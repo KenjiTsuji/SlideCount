@@ -107,7 +107,8 @@ test('edits and reopens an ordinary untagged deck, removes only its numbers', as
     mimeType: 'application/octet-stream',
     buffer: bytes,
   })
-  await expect(page.getByText('研究 1', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-slide="1"] .slide-name')).toHaveText('研究 1')
+  await expect(page.locator('.preview-title')).toHaveText('研究 1')
   await slide(page, 3).check()
   await slide(page, 5).click({ modifiers: ['Shift'] })
   await button(page, 'Group').click()

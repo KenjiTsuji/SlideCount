@@ -1790,9 +1790,75 @@ dialog::backdrop {
     display: inline;
   }
 }
+
 .preview-surface .preview-title {
-  font-size: 17px;
-  font-weight: 580;
+  max-width: 76%;
+  font-weight: 520;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.label-example {
+  font-size: 12px;
+  font-weight: 640;
+  border-radius: 5px;
+  background: var(--pale);
+  color: var(--deep);
+  padding: 3px 6px;
   font-variant-numeric: tabular-nums;
-  color: #657779;
+}
+.row.grouped .num {
+  color: var(--deep);
+}
+.row.grouped.appendix .num {
+  color: var(--violet);
+}
+.row.grouped.skipped .num {
+  color: var(--quiet);
+}
+@media (min-width: 951px) {
+  .row.join-prev .num:after,
+  .row.join-next .num:after {
+    content: '';
+    position: absolute;
+    left: 15px;
+    width: 2px;
+    background: #92cfbc;
+  }
+  .row.join-prev .num:after {
+    top: -1px;
+    bottom: calc(50% - 4px);
+    border-radius: 0 0 1px 1px;
+  }
+  .row.join-next .num:after {
+    top: calc(50% - 4px);
+    bottom: -1px;
+    border-radius: 1px 1px 0 0;
+  }
+  .row.join-prev.join-next .num:after {
+    top: -1px;
+    bottom: -1px;
+  }
+  .row.appendix .num:after {
+    background: #bcb0d9;
+  }
+  .row.grouped .num {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    position: relative;
+    align-self: stretch;
+    min-width: 65px;
+    padding-left: 26px;
+  }
+}
+@media (max-width: 320px) {
+  .label-example {
+    font-size: 11px;
+    padding-inline: 4px;
+  }
+  .preview-head h3 {
+    gap: 5px;
+  }
 }

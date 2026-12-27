@@ -108,3 +108,77 @@ if (process.env.TEST_DECK && process.env.TEST_OUT)
       saveCopy(saved.file, saved.file.deck, false).bytes,
     )
   })
+const sampleParts = () => unzipSync(readFileSync('public/SlideCount-Example.pptx'))
+it('keeps other add-ins’ metadata when copied slides share a rule part', () => {
+  const files = sampleParts()
+  const third = 'ppt/slides/_rels/slide3.xml.rels'
+  files[third] = strToU8(strFromU8(files[third]!).replace('tags/tag5.xml', 'tags/tag3.xml'))
+  const shared = 'ppt/tags/tag3.xml'
+  files[shared] = strToU8(
+    strFromU8(files[shared]!).replace(
+      '</p:tagLst>',
+      '<p:tag name="OTHER_APP" val="preserveMe"/></p:tagLst>',
+    ),
+  )
+  const original = openFile(zipSync(files), 'shared.pptx')
+  const modified = changeRules(original.deck, [original.deck.slides[1]!.id], 'exclude')
+  const result = saveCopy(original, modified).file
+  expect(result.deck.slides[1]!.excluded).toBe(true)
+  expect(result.deck.slides[2]!.excluded).toBe(false)
+  expect(result.files[shared]).toEqual(files[shared])
+  expect(
+    Object.entries(result.files).filter(
+      ([path, data]) => path.startsWith('ppt/tags/') && strFromU8(data).includes('preserveMe'),
+    ),
+  ).toHaveLength(2)
+  expect(texts(result)).toEqual(['1/4', '', '2/4', '', '3/4', '4/4', 'A1/2', 'A2/2'])
+})
+it('keeps the boundary attached to its slide after reordering and refuses to guess after deletion', () => {
+  const files = sampleParts()
+  const path = 'ppt/presentation.xml'
+  const original = strFromU8(files[path]!)
+  files[path] = strToU8(
+    original.replace(/(<p:sldId id="261"[^>]+\/>)(<p:sldId id="262"[^>]+\/>)/, '$2$1'),
+  )
+  const moved = openFile(zipSync(files), 'moved.pptx')
+  expect(texts(saveCopy(moved, moved.deck).file)).toEqual([
+    '1/3',
+    '2/3',
+    '2/3',
+    '',
+    '3/3',
+    'A1/3',
+    'A2/3',
+    'A3/3',
+  ])
+  files[path] = strToU8(original.replace(/<p:sldId id="262"[^>]+\/>/, ''))
+  const removed = openFile(zipSync(files), 'removed.pptx')
+  expect(() => saveCopy(removed, removed.deck)).toThrow('appendix start was deleted')
+  const resolved = { ...removed.deck, settings: { ...removed.deck.settings, appendix: null } }
+  expect(texts(saveCopy(removed, resolved).file)).toEqual([
+    '1/5',
+    '2/5',
+    '2/5',
+    '',
+    '3/5',
+    '4/5',
+    '5/5',
+  ])
+})
+it('rejects ambiguous ownership and signed files without altering the input', () => {
+  const files = sampleParts()
+  const path = 'ppt/tags/tag2.xml'
+  const before = files[path]!
+  files[path] = strToU8(
+    strFromU8(before).replace(
+      '</p:tagLst>',
+      '<p:tag name="slidecount_footer" val="V1"/></p:tagLst>',
+    ),
+  )
+  expect(() => openFile(zipSync(files), 'duplicate.pptx')).toThrow('ambiguous tag data')
+  files[path] = before
+  files['_xmlsignatures/sig1.xml'] = strToU8('<Signature/>')
+  expect(() => openFile(zipSync(files), 'signed.pptx')).toThrow('unsigned')
+  expect(() => officeSnapshot(zipSync(files))).toThrow('unsigned')
+  expect(files[path]).toEqual(before)
+})

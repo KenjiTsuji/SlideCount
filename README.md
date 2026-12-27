@@ -8,7 +8,7 @@ SlideCount adds page numbers like **3/13** to PowerPoint. Group several slides i
 
 ## In PowerPoint
 
-1. Open **Home → SlideCount**. For first-time setup, follow the [installation guide](docs/INSTALL.md).
+1. Open **Home → SlideCount**. See [installation and task pane screenshots](docs/INSTALL.md) for first-time setup.
 2. Select two or more slide thumbnails and click **Group**. Each selected slide will show the same page number. Use **Ungroup** to separate them.
 3. In **Settings**, keep **Skip hidden slides** on and choose the first appendix slide under **Appendix starts at**. Choose **None** to count the entire deck together.
 4. Check the **Page** column, choose **Apply numbers** and save your presentation.
@@ -31,7 +31,7 @@ In the [eight-slide example](public/SlideCount-Example.pptx), slides 2 and 3 sho
 
 ## Browser and offline use
 
-Open the [browser editor](https://kenjitsuji.github.io/SlideCount/) or open `SlideCount.html` from the ZIP. Drop in an unsigned, unencrypted `.pptx` file up to 64 MB and choose **Save a copy**. Reopen the downloaded copy to adjust its settings. The bundled example includes rendered slide previews. Other decks show the number placement on a blank slide with the same aspect ratio.
+Open the [browser editor](https://kenjitsuji.github.io/SlideCount/) or open `SlideCount.html` from the ZIP. Drop in an unsigned, unencrypted `.pptx` file up to 64 MB and choose **Save a copy**. Reopen the downloaded copy to adjust its settings. The bundled example includes rendered slide previews. Other decks show the slide title and highlight the number position at the correct aspect ratio.
 
 SlideCount processes your presentation on your device. The Office pane reads a compressed copy to identify hidden slides, then uses Office.js to write the page numbers. It requires access to the current presentation, PowerPointApi 1.5 and a working compressed-file API. The hosted add-in needs internet access. The standalone HTML file works offline. See [compatibility and limits](docs/INSTALL.md#compatibility-and-limits).
 

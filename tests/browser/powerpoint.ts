@@ -33,6 +33,9 @@ interface Control {
   add: (title: string) => void
   move: (id: string, index: number) => void
   remove: (id: string) => void
+  holdNextRead: () => void
+  releaseRead: () => void
+  simulateCachedFile: () => void
   failVerification: () => void
   invalidateOnSync: () => void
   view: (view: string) => void
@@ -148,6 +151,10 @@ function install(mode: Mode) {
   let drop = false,
     stale = false,
     view = 'edit'
+  let gate: Promise<void> | undefined,
+    release = () => {},
+    cached: Fixture | undefined,
+    delayedRead = -1
   const handlers = new Set<() => void>()
   const load = () => {}
   const values = () => {
@@ -312,6 +319,16 @@ function install(mode: Mode) {
       slides.items.splice(slides.items.indexOf(get(id)), 1)
       selection = selection.filter((i) => i !== id)
     },
+    holdNextRead: () => {
+      gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+    },
+    releaseRead: () => release(),
+    simulateCachedFile: () => {
+      cached = data()
+      delayedRead = reads + 2
+    },
     failVerification: () => {
       drop = true
     },
@@ -339,7 +356,13 @@ function install(mode: Mode) {
     async getFileAsync(type: string, opts: { sliceSize: number }, cb: Callback) {
       if (type !== 'compressed' || opts.sliceSize > 4194304) return cb({ status: 'failed' })
       reads++
-      const bytes = await window.compress(data())
+      const snapshot = reads === delayedRead && cached ? cached : data()
+      if (gate) {
+        const pending = gate
+        gate = undefined
+        await pending
+      }
+      const bytes = await window.compress(snapshot)
       const size = bytes.length,
         unit = 2048
       ok(cb, {

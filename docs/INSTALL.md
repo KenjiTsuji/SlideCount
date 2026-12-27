@@ -32,6 +32,14 @@ On Windows the script copies the manifest to `%LOCALAPPDATA%\SlideCount\SlideCou
 
 [Microsoft's instructions for shared catalogs](https://learn.microsoft.com/office/dev/add-ins/testing/create-a-network-shared-folder-catalog-for-task-pane-and-content-add-ins)
 
+## Task pane
+
+The **Slides** tab shows the numbers that will be applied. The **Settings** tab highlights the number position and shows the slide title for reference. These images show the actual pane running with sample data in an Office.js test environment.
+
+| Slides                                                        | Settings                                                                   |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| ![Two slides selected and grouped on page 2 of 4](slides.png) | ![Appendix starts at slide 7 with automatic updates enabled](settings.png) |
+
 ## Check the installation
 
 1. Open a copy of [the example](../public/SlideCount-Example.pptx). Open **Home → SlideCount**. The pane should list eight slides, four main pages and two appendix pages.
@@ -44,7 +52,7 @@ On Windows the script copies the manifest to `%LOCALAPPDATA%\SlideCount\SlideCou
 ## Compatibility and limits
 
 - Use an up-to-date desktop build of PowerPoint on Windows or macOS. The manifest requests [PowerPointApi 1.5](https://learn.microsoft.com/javascript/api/requirement-sets/powerpoint/powerpoint-api-requirement-sets). The host must also support [reading the compressed presentation](https://learn.microsoft.com/office/dev/add-ins/develop/get-the-whole-document-from-an-add-in-for-powerpoint-or-word).
-- SlideCount takes a local snapshot to read slide order, dimensions, hidden flags and saved rules. The pane accepts snapshots up to 256 MB. For large decks, switch off **Update automatically** and apply once after editing.
+- SlideCount takes a local snapshot to read slide order, dimensions, hidden flags and saved rules. The pane accepts snapshots up to 256 MB. Checks are spaced about 12 seconds apart for small decks, 30 seconds for files of at least 16 MB and 60 seconds for files of at least 64 MB. To avoid periodic reads, turn off **Update automatically** and apply the setting.
 - Automatic updates start after you first apply the numbers. Save changes in PowerPoint. The pane pauses automatic writes in slide show view, when edits are pending or if the appendix start disappears. Closing the pane leaves static text on the slides.
 - If the slide order changes while you edit rules, reload the presentation before applying again. Reloading discards uncommitted rules. If an update cannot be verified, inspect the presentation and reload before saving.
 - PowerPoint's own slide number placeholders and ordinary text boxes are left alone. If you see two numbers, turn off the built-in field under **Insert → Slide Number**. Keep each SlideCount text box separate from PowerPoint shape groups.

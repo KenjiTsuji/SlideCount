@@ -56,6 +56,8 @@ export function useEditor(office: boolean) {
   const [paused, setPaused] = useState(false)
   const ref = useRef(state)
   const working = useRef(false)
+  const checking = useRef(false)
+  const generation = useRef(0)
   const ready = useRef(false)
   const mark = useRef('')
   const dirty = !!state && changed(state)
@@ -68,14 +70,13 @@ export function useEditor(office: boolean) {
     if (ref.current) replace({ ...ref.current, ...next })
   }
 
-  async function run(label: string, task: () => Promise<void>, background = false) {
+  async function run(label: string, task: () => Promise<void>) {
     if (working.current) return
     working.current = true
-    if (!background) {
-      setBusy(label)
-      setNotice('')
-      setError('')
-    }
+    generation.current++
+    setBusy(label)
+    setNotice('')
+    setError('')
     try {
       await task()
     } catch (e) {
@@ -107,29 +108,62 @@ export function useEditor(office: boolean) {
     }
   }
 
-  function reload(background = false) {
-    return run(
-      'Reading slides…',
-      async () => {
-        if (!ready.current) {
-          await host.initialize()
-          ready.current = true
-        }
-        const prev = ref.current
-        const { deck, changed: updated } = await host.refresh(true)
-        if (background && prev && sameSnapshot(prev.base, deck)) return
-        const ids = background && prev ? prev.selected : await host.selectedIds().catch(() => [])
-        const next = session(deck, undefined, false, ids)
-        if (background && prev && deck.slides.some((s) => s.id === prev.active))
-          next.active = prev.active
-        mark.current = next.active
+  function reload() {
+    return run('Reading slides…', async () => {
+      if (!ready.current) {
+        await host.initialize()
+        ready.current = true
+      }
+      const prev = ref.current
+      const { deck, changed: updated } = await host.refresh(() => !document.hidden)
+      const ids = await host.selectedIds().catch(() => [])
+      const next = session(deck, undefined, false, ids)
+      mark.current = next.active
+      replace(next)
+      setPaused(false)
+      if (updated) setNotice('Page numbers updated automatically.')
+      else if (prev) setNotice('Presentation reloaded.')
+    })
+  }
+
+  async function backgroundCheck() {
+    const start = ref.current
+    if (!start || document.hidden || checking.current || working.current || changed(start)) return
+    const sequence = generation.current
+    let reserved = false
+    const stillCurrent = () =>
+      sequence === generation.current && ref.current?.draft === start.draft && !document.hidden
+    checking.current = true
+    try {
+      // Keep the controls interactive during the slow, read-only part. A manual
+      // edit or reload cancels this check before it can claim the write lock.
+      const { deck, changed: updated } = await host.refresh(() => {
+        if (working.current || !stillCurrent()) return false
+        reserved = true
+        working.current = true
+        setBusy('Updating numbers…')
+        return true
+      })
+      const current = ref.current
+      if (!current || (!reserved && !stillCurrent())) return
+      if (!sameSnapshot(current.base, deck)) {
+        const next = session(deck, undefined, false, current.selected)
+        if (deck.slides.some((s) => s.id === current.active)) next.active = current.active
         replace(next)
-        setPaused(false)
-        if (updated) setNotice('Page numbers updated automatically.')
-        else if (!background && prev) setNotice('Presentation reloaded.')
-      },
-      background,
-    )
+      }
+      if (updated) setNotice('Page numbers updated automatically.')
+    } catch (e) {
+      if (reserved || stillCurrent()) {
+        setError(toMessage(e))
+        setPaused(true)
+      }
+    } finally {
+      checking.current = false
+      if (reserved) {
+        working.current = false
+        setBusy('')
+      }
+    }
   }
 
   useEffect(() => {
@@ -159,17 +193,14 @@ export function useEditor(office: boolean) {
     !hasMissingBoundary(state.draft)
   useEffect(() => {
     if (!auto) return
-    const check = () => {
-      const latest = ref.current
-      if (latest && !document.hidden && !changed(latest) && !working.current) void reload(true)
-    }
-    const timer = window.setInterval(check, 12000)
+    const check = () => void backgroundCheck()
+    const timer = window.setInterval(check, host.pollDelay())
     document.addEventListener('visibilitychange', check)
     return () => {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', check)
     }
-  }, [auto])
+  }, [auto, state?.base])
   useEffect(() => {
     if (!notice) return
     const timer = window.setTimeout(() => setNotice(''), 4400)

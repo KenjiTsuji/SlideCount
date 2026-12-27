@@ -196,7 +196,8 @@ function Preview({
       <div className="preview-head">
         <h3>
           <Eye />
-          {sample ? 'Preview' : 'Number preview'}
+          Preview
+          {!sample && page.label && <span className="label-example">{page.label}</span>}
         </h3>
         <div className="preview-nav">
           <button
@@ -231,7 +232,19 @@ function Preview({
           {art ? (
             <image href={art} width={deck.width} height={deck.height} />
           ) : (
-            <rect width="100%" height="100%" fill="#fff" />
+            <g>
+              <rect width="100%" height="100%" fill="#fff" />
+              {page.label && (
+                <rect
+                  x={rect.left}
+                  y={rect.top}
+                  width={rect.width}
+                  height={rect.height}
+                  rx={rect.size * 0.28}
+                  fill={deck.settings.color === '#FFFFFF' ? '#506269' : '#cbeee1'}
+                />
+              )}
+            </g>
           )}
           {page.label && (
             <text
@@ -250,7 +263,11 @@ function Preview({
             </text>
           )}
         </svg>
-        {!art && <span className="preview-title">{page.label || 'No number'}</span>}
+        {!art && (
+          <span className="preview-title" dir="auto">
+            {page.label ? page.slide.title : 'No number · ' + page.reason}
+          </span>
+        )}
       </div>
     </div>
   )

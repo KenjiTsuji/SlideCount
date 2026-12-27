@@ -67,6 +67,11 @@ const getSlice = (file: Office.File, index: number) =>
         : reject(new Error(cantRead)),
     )
   })
+// Reading the compressed file is more expensive for media-heavy presentations.
+// Slow down background reads on large files, including the wait after a manual edit.
+let sizeMB = 0
+export const pollDelay = () => (sizeMB >= 64 ? 60000 : sizeMB >= 16 ? 30000 : 12000)
+
 export async function snapshot() {
   const file = await readFile()
   let bytes: Uint8Array
@@ -78,6 +83,7 @@ export async function snapshot() {
       file.sliceCount < 1
     )
       throw new Error('Open a PowerPoint file up to 256 MB.')
+    sizeMB = file.size / 1048576
     bytes = new Uint8Array(file.size)
     let offset = 0
     for (let i = 0; i < file.sliceCount; i++) {
@@ -116,11 +122,21 @@ export function listenSelection(active: () => void) {
   const event = Office.EventType.DocumentSelectionChanged
   let registered = false,
     disposed = false
-  const remove = () => doc.removeHandlerAsync(event, { handler: active }, () => {})
-  doc.addHandlerAsync(event, active, (result) => {
-    registered = result.status === Office.AsyncResultStatus.Succeeded
-    if (disposed && registered) remove()
-  })
+  const remove = () => {
+    try {
+      doc.removeHandlerAsync(event, { handler: active }, () => {})
+    } catch {
+      /* The document may already be closing. */
+    }
+  }
+  try {
+    doc.addHandlerAsync(event, active, (result) => {
+      registered = result.status === Office.AsyncResultStatus.Succeeded
+      if (disposed && registered) remove()
+    })
+  } catch {
+    // Manual selection and checkboxes still work in hosts without this event.
+  }
   return () => {
     disposed = true
     if (registered) remove()
@@ -158,13 +174,15 @@ function style(shape: PowerPoint.Shape, deck: Deck, label: string) {
   range.paragraphFormat.bulletFormat.visible = false
 }
 
-const inEditMode = () =>
+const inEditMode = (automatic = false) =>
   new Promise<boolean>((resolve) => {
     const doc = Office.context.document
     if (doc.mode === Office.DocumentMode?.ReadOnly && doc.mode !== undefined) return resolve(false)
     if (!doc.getActiveViewAsync) return resolve(true)
     doc.getActiveViewAsync((result) =>
-      resolve(result.status !== Office.AsyncResultStatus.Succeeded || result.value === 'edit'),
+      resolve(
+        result.status === Office.AsyncResultStatus.Succeeded ? result.value === 'edit' : !automatic,
+      ),
     )
   })
 
@@ -256,8 +274,15 @@ async function write(current: Deck, desired: Deck, automatic: boolean) {
       'Cannot confirm the slide order and existing footer tags. Reload the presentation before applying.',
     )
   }
-  const after = await snapshot()
-  if (optionsKey(after) !== optionsKey(desired) || !matchesPlan(after)) throw new Error(notSaved)
+  let after = await snapshot()
+  const verified = () => optionsKey(after) === optionsKey(desired) && matchesPlan(after)
+  if (!verified() && snapshotKey(after) === snapshotKey(current)) {
+    // Some hosts can return the last pre-sync file once. Re-read only. Never
+    // replay an uncertain write, which could insert a second set of numbers.
+    await new Promise((resolve) => window.setTimeout(resolve, 350))
+    after = await snapshot()
+  }
+  if (!verified()) throw new Error(notSaved)
   return after
 }
 
@@ -269,15 +294,15 @@ export async function apply(current: Deck, draft: Deck, enabled: boolean) {
   return write(live, { ...draft, enabled }, false)
 }
 
-export async function refresh(auto: boolean) {
+export async function refresh(beginUpdate: () => boolean) {
   const live = await snapshot()
   if (
-    !auto ||
     !live.enabled ||
     !live.settings.auto ||
     hasMissingBoundary(live) ||
     matchesPlan(live) ||
-    !(await inEditMode())
+    !(await inEditMode(true)) ||
+    !beginUpdate()
   )
     return { deck: live, changed: false }
   return { deck: await write(live, live, true), changed: true }
