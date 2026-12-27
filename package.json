@@ -1,0 +1,48 @@
+{
+  "name": "slidecount",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build && node scripts/assemble.mjs",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "package": "npm run build && node scripts/package.mjs && node scripts/verify.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "6.0.1",
+    "fflate": "0.8.4",
+    "lucide-react": "1.96.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "@types/office-js": "1.0.618",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "@xmldom/xmldom": "0.9.12",
+    "pptxgenjs": "4.0.1",
+    "prettier": "3.10.3",
+    "sharp": "0.35.6",
+    "typescript": "5.9.3",
+    "vite": "8.4.6",
+    "vite-plugin-singlefile": "2.3.4",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "pptxgenjs": {
+      "image-size": "2.4.0"
+    }
+  },
+  "description": "Group slides and number PowerPoint presentations with separate appendix totals."
+}
